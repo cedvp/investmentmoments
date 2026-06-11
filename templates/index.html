@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Investment Moments</title>
+  <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #1e1e2e;
+      color: #cdd6f4;
+      font-family: "Inter", "Segoe UI", sans-serif;
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    header {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+
+    header h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: #cba6f7;
+    }
+
+    header span {
+      font-size: 0.85rem;
+      color: #6c7086;
+    }
+
+    /* ── Control bar ── */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px;
+      margin-bottom: 20px;
+      align-items: center;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .btn-group label {
+      font-size: 0.75rem;
+      color: #6c7086;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 6px;
+      display: block;
+    }
+
+    button {
+      background: #313244;
+      color: #cdd6f4;
+      border: 1px solid #45475a;
+      border-radius: 6px;
+      padding: 6px 14px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    button:hover {
+      background: #45475a;
+    }
+
+    button.active {
+      background: #cba6f7;
+      color: #1e1e2e;
+      border-color: #cba6f7;
+      font-weight: 600;
+    }
+
+    /* event toggles */
+    button.evt-war.active      { background: #F38BA8; border-color: #F38BA8; color: #1e1e2e; }
+    button.evt-peace.active    { background: #A6E3A1; border-color: #A6E3A1; color: #1e1e2e; }
+    button.evt-fed.active      { background: #F9E2AF; border-color: #F9E2AF; color: #1e1e2e; }
+    button.evt-pres.active     { background: #CBA6F7; border-color: #CBA6F7; color: #1e1e2e; }
+    button.evt-mid.active      { background: #89B4FA; border-color: #89B4FA; color: #1e1e2e; }
+    button.evt-economic.active { background: #FAB387; border-color: #FAB387; color: #1e1e2e; }
+
+    button.evt-war      { border-color: #F38BA8; color: #F38BA8; }
+    button.evt-peace    { border-color: #A6E3A1; color: #A6E3A1; }
+    button.evt-fed      { border-color: #F9E2AF; color: #F9E2AF; }
+    button.evt-pres     { border-color: #CBA6F7; color: #CBA6F7; }
+    button.evt-mid      { border-color: #89B4FA; color: #89B4FA; }
+    button.evt-economic { border-color: #FAB387; color: #FAB387; }
+
+    /* ── Chart ── */
+    #chart-container {
+      background: #1e1e2e;
+      border: 1px solid #313244;
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+      min-height: 580px;
+    }
+
+    #chart {
+      width: 100%;
+    }
+
+    /* loading overlay */
+    #loading {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(30,30,46,0.85);
+      font-size: 1rem;
+      color: #6c7086;
+      z-index: 10;
+      display: none;
+    }
+
+    .spinner {
+      width: 24px; height: 24px;
+      border: 3px solid #313244;
+      border-top-color: #cba6f7;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin-right: 10px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Summary bar ── */
+    #summary {
+      margin-top: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .stat-card {
+      background: #313244;
+      border: 1px solid #45475a;
+      border-radius: 8px;
+      padding: 10px 18px;
+      min-width: 130px;
+    }
+
+    .stat-card .label {
+      font-size: 0.72rem;
+      color: #6c7086;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 4px;
+    }
+
+    .stat-card .value {
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: #cdd6f4;
+    }
+
+    .stat-card .value.green { color: #a6e3a1; }
+    .stat-card .value.red   { color: #f38ba8; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Investment Moments</h1>
+  <span>price history + buy positions</span>
+</header>
+
+<div class="controls">
+  <div>
+    <label>Index / ETF type</label>
+    <div class="btn-group" id="type-btns">
+      {% for t in types %}
+      <button
+        data-type="{{ t }}"
+        class="type-btn {% if t == default_type %}active{% endif %}"
+        onclick="selectType('{{ t }}')"
+      >{{ t }}</button>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div>
+    <label>Time range</label>
+    <div class="btn-group" id="period-btns">
+      {% for p in ['1d','1m','1y','2y','5y','10y'] %}
+      <button
+        data-period="{{ p }}"
+        class="period-btn {% if p == '1y' %}active{% endif %}"
+        onclick="selectPeriod('{{ p }}')"
+      >{{ p }}</button>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div>
+    <label>Events overlay</label>
+    <div class="btn-group">
+      <button class="evt-war active"      onclick="toggleEvent('war',      this)">Wars</button>
+      <button class="evt-peace active"   onclick="toggleEvent('peace',   this)">Peace / Truces</button>
+      <button class="evt-fed active"     onclick="toggleEvent('fed',     this)">FED rates</button>
+      <button class="evt-pres active"    onclick="toggleEvent('pres',    this)">Presidential</button>
+      <button class="evt-mid active"     onclick="toggleEvent('mid',     this)">Midterms</button>
+      <button class="evt-economic active" onclick="toggleEvent('economic', this)">Economic</button>
+    </div>
+  </div>
+</div>
+
+<div id="chart-container">
+  <div id="loading"><div class="spinner"></div> Loading…</div>
+  <div id="chart"></div>
+</div>
+
+<div id="summary"></div>
+
+<script>
+  let currentType   = "{{ default_type }}";
+  let currentPeriod = "1y";
+  let activeEvents  = new Set(["war", "peace", "fed", "pres", "mid", "economic"]);
+
+  function selectType(t) {
+    currentType = t;
+    document.querySelectorAll(".type-btn").forEach(b =>
+      b.classList.toggle("active", b.dataset.type === t));
+    loadChart();
+  }
+
+  function selectPeriod(p) {
+    currentPeriod = p;
+    document.querySelectorAll(".period-btn").forEach(b =>
+      b.classList.toggle("active", b.dataset.period === p));
+    loadChart();
+  }
+
+  function toggleEvent(cat, btn) {
+    if (activeEvents.has(cat)) {
+      activeEvents.delete(cat);
+      btn.classList.remove("active");
+    } else {
+      activeEvents.add(cat);
+      btn.classList.add("active");
+    }
+    loadChart();
+  }
+
+  async function loadChart() {
+    const loading = document.getElementById("loading");
+    loading.style.display = "flex";
+
+    const eventsParam = [...activeEvents].join(",");
+    try {
+      const res = await fetch(`/chart/${currentType}/${currentPeriod}?events=${eventsParam}`);
+      if (!res.ok) {
+        const err = await res.json();
+        document.getElementById("chart").innerHTML =
+          `<p style="padding:40px;color:#f38ba8">${err.error}</p>`;
+        return;
+      }
+      const fig = await res.json();
+
+      Plotly.react("chart", fig.data, fig.layout, {
+        responsive: true,
+        displayModeBar: true,
+        modeBarButtonsToRemove: ["lasso2d","select2d"],
+        displaylogo: false,
+      });
+
+      renderSummary(fig.data);
+    } catch (e) {
+      document.getElementById("chart").innerHTML =
+        `<p style="padding:40px;color:#f38ba8">Error: ${e}</p>`;
+    } finally {
+      loading.style.display = "none";
+    }
+  }
+
+  function renderSummary(traces) {
+    const EVENT_NAMES = new Set(["War / Conflict", "Peace / Truce", "FED Rate Change", "US Presidential Election", "US Midterm Election", "Economic Event"]);
+    const buyTrace = traces.find(t => t.name === "Buy");
+    if (!buyTrace || !buyTrace.x || buyTrace.x.length === 0) {
+      document.getElementById("summary").innerHTML = "";
+      return;
+    }
+
+    let totalQty = 0;
+    let totalBuys = buyTrace.x.length;
+    (buyTrace.customdata || []).forEach(html => {
+      const m = html.match(/Qty:\s*([\d,]+)/);
+      if (m) totalQty += parseInt(m[1].replace(/,/g, ""), 10);
+    });
+
+    const priceTrace = traces.find(t => t.name !== "Buy" && !EVENT_NAMES.has(t.name));
+    let lastPrice = null;
+    if (priceTrace && priceTrace.y && priceTrace.y.length) {
+      lastPrice = priceTrace.y[priceTrace.y.length - 1];
+    }
+
+    document.getElementById("summary").innerHTML = `
+      <div class="stat-card">
+        <div class="label">Buy events</div>
+        <div class="value">${totalBuys}</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Total units bought</div>
+        <div class="value">${totalQty.toLocaleString()}</div>
+      </div>
+      ${lastPrice !== null ? `
+      <div class="stat-card">
+        <div class="label">Last price</div>
+        <div class="value">${lastPrice.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</div>
+      </div>` : ""}
+    `;
+  }
+
+  // initial load
+  loadChart();
+</script>
+
+</body>
+</html>

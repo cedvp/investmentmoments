@@ -1,0 +1,4 @@
+ cd ~/tmp/InvestmentMoments
+  python3 app.py
+
+  Then open http://localhost:5050 in your browser.     py
